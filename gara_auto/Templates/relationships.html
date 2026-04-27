@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Database Relationships</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #1c2330;
+    --border: #30363d;
+    --accent: #58a6ff;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --header-bg: #1f6feb;
+    --header-pk: #f0883e;
+    --line-1n: #58a6ff;
+    --line-11: #3fb950;
+    --line-mn: #d2a8ff;
+    --table-w: 220px;
+    --field-h: 26px;
+    --header-h: 32px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    overflow: hidden;
+    height: 100vh; width: 100vw;
+    user-select: none;
+  }
+
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    height: 48px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 20px; gap: 24px;
+  }
+  #topbar h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px; font-weight: 800;
+    color: var(--accent); letter-spacing: 0.05em; text-transform: uppercase;
+  }
+  .legend { display: flex; gap: 16px; margin-left: auto; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); }
+  .leg-swatch { width: 28px; height: 2px; }
+  .leg-swatch.l11 { background: var(--line-11); }
+  .leg-swatch.l1n { background: var(--line-1n); }
+  .leg-swatch.lmn { background: var(--line-mn); }
+
+  #controls { display: flex; gap: 8px; margin-left: 12px; }
+  .btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text-muted); font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; padding: 4px 10px; border-radius: 4px; cursor: pointer;
+    transition: all .15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  #canvas-wrap {
+    position: fixed; top: 48px; left: 0; right: 0; bottom: 0;
+    overflow: hidden; cursor: grab;
+  }
+  #canvas-wrap.grabbing { cursor: grabbing; }
+  #canvas { position: absolute; transform-origin: 0 0; }
+
+  svg#lines {
+    position: absolute; top: 0; left: 0;
+    pointer-events: none; overflow: visible;
+  }
+
+  /* ── Tables ── */
+  .db-table {
+    position: absolute;
+    width: var(--table-w);
+    border-radius: 6px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 8px 32px rgba(0,0,0,.5);
+    cursor: move;
+    z-index: 10;
+  }
+  .db-table.highlighted {
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 3px rgba(88,166,255,.25), 0 8px 32px rgba(0,0,0,.6);
+    z-index: 20;
+  }
+  .db-table.dragging-now { z-index: 30; }
+
+  .table-header {
+    background: var(--header-bg);
+    padding: 0 10px;
+    height: var(--header-h);
+    border-radius: 4px 4px 0 0;
+    font-size: 12px; font-weight: 700;
+    color: #fff; letter-spacing: 0.03em;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .table-fields { padding: 2px 0; }
+
+  .field-row {
+    display: flex; align-items: center;
+    height: var(--field-h);
+    padding: 0 10px; gap: 6px;
+    font-size: 11px; color: var(--text);
+    border-bottom: 1px solid rgba(48,54,61,.5);
+    position: relative;
+    transition: background .12s;
+  }
+  .field-row:last-child { border-bottom: none; }
+  .field-row:hover { background: rgba(88,166,255,.07); }
+
+  /* Colored left-edge stripe — makes the anchor point very obvious */
+  .field-row.fk-row  { border-left: 3px solid var(--line-1n); padding-left: 7px; }
+  .field-row.m2m-row { border-left: 3px solid var(--line-mn); padding-left: 7px; }
+  .field-row.pk-row  { border-left: 3px solid var(--header-pk); padding-left: 7px; color: var(--header-pk); }
+
+  /* highlight when a line connects to this row */
+  .field-row.line-active {
+    background: rgba(88,166,255,.13) !important;
+  }
+
+  .field-badge {
+    font-size: 9px; padding: 1px 4px; border-radius: 2px;
+    font-weight: 700; letter-spacing: .04em; flex-shrink: 0;
+  }
+  .badge-pk  { background: rgba(240,136,62,.2);  color: var(--header-pk); border: 1px solid rgba(240,136,62,.3); }
+  .badge-fk  { background: rgba(88,166,255,.15); color: var(--accent);    border: 1px solid rgba(88,166,255,.25); }
+  .badge-m2m { background: rgba(210,168,255,.15);color: #d2a8ff;          border: 1px solid rgba(210,168,255,.25); }
+  .badge-empty { width: 24px; flex-shrink: 0; }
+
+  .field-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .field-type { color: var(--text-muted); font-size: 10px; flex-shrink: 0; }
+
+  /* ── SVG lines ── */
+  .rel-path { stroke-width: 2; fill: none; stroke-linecap: round; }
+  .rel-11 { stroke: var(--line-11); }
+  .rel-1n { stroke: var(--line-1n); }
+  .rel-mn { stroke: var(--line-mn); stroke-dasharray: 6 3; }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <h1>⬡ DB Relationships</h1>
+  <div id="controls">
+    <button class="btn" onclick="resetView()">⌖ Reset View</button>
+    <button class="btn" onclick="autoLayout()">⊞ Auto Layout</button>
+  </div>
+  <div class="legend">
+    <div class="legend-item"><div class="leg-swatch l11"></div>1 — 1</div>
+    <div class="legend-item"><div class="leg-swatch l1n"></div>1 — ∞</div>
+    <div class="legend-item"><div class="leg-swatch lmn" style="border-top:2px dashed var(--line-mn);height:0;margin-top:2px;"></div>∞ — ∞</div>
+  </div>
+</div>
+
+<div id="canvas-wrap">
+  <div id="canvas">
+    <svg id="lines" width="6000" height="6000"></svg>
+
+    {% for table in tables %}
+    <div class="db-table" id="tbl-{{ table.name }}" data-name="{{ table.name }}"
+         style="left:80px;top:80px;">
+      <div class="table-header">▣ {{ table.name }}</div>
+      <div class="table-fields">
+        {% for field in table.fields %}
+        <div class="field-row {% if field.is_pk %}pk-row{% elif field.type == 'ForeignKey' or field.type == 'OneToOneField' %}fk-row{% elif field.type == 'ManyToManyField' %}m2m-row{% endif %}"
+             id="field-{{ table.name }}-{{ field.name }}"
+             data-table="{{ table.name }}"
+             data-field="{{ field.name }}">
+          {% if field.is_pk %}
+            <span class="field-badge badge-pk">PK</span>
+          {% elif field.type == 'ForeignKey' or field.type == 'OneToOneField' %}
+            <span class="field-badge badge-fk">FK</span>
+          {% elif field.type == 'ManyToManyField' %}
+            <span class="field-badge badge-m2m">M2M</span>
+          {% else %}
+            <span class="badge-empty"></span>
+          {% endif %}
+          <span class="field-name">{{ field.name }}</span>
+          <span class="field-type">{{ field.type|truncatechars:10 }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+
+  </div>
+</div>
+
+<script>
+const RELATIONSHIPS = [
+  {% for rel in relationships %}
+  {
+    from:    "{{ rel.from_table }}",
+    to:      "{{ rel.to_table }}",
+    type:    "{{ rel.type }}",
+    label:   "{{ rel.label }}",
+    field:   "{{ rel.field_name }}",
+    nullable: {{ rel.nullable|yesno:"true,false" }},
+    through: {% if rel.through %}"{{ rel.through }}"{% else %}null{% endif %}
+  }{% if not forloop.last %},{% endif %}
+  {% endfor %}
+];
+
+// ─────────────────────────────────────────────
+//  Get the canvas-space Y of a specific field row,
+//  plus the left/right X edges of its parent table.
+// ─────────────────────────────────────────────
+function getFieldAnchor(tableName, fieldName) {
+  const row = document.getElementById(`field-${tableName}-${fieldName}`);
+  const tbl = document.getElementById(`tbl-${tableName}`);
+  if (!row || !tbl) return null;
+
+  const tblLeft = parseInt(tbl.style.left) || 0;
+  const tblTop  = parseInt(tbl.style.top)  || 0;
+  const tblW    = tbl.offsetWidth;
+
+  return {
+    left:  tblLeft,
+    right: tblLeft + tblW,
+    y:     tblTop + row.offsetTop + row.offsetHeight / 2,
+    rowEl: row,
+  };
+}
+
+// Returns anchor for the "id" PK row (the "1" side of a relation)
+function getPkAnchor(tableName) {
+  let row = document.getElementById(`field-${tableName}-id`);
+  if (!row) row = document.querySelector(`#tbl-${tableName} .field-row`);
+  if (!row) return null;
+  const tbl = document.getElementById(`tbl-${tableName}`);
+  const tblLeft = parseInt(tbl.style.left) || 0;
+  const tblTop  = parseInt(tbl.style.top)  || 0;
+  return {
+    left:  tblLeft,
+    right: tblLeft + tbl.offsetWidth,
+    y:     tblTop + row.offsetTop + row.offsetHeight / 2,
+    rowEl: row,
+  };
+}
+
+// ─────────────────────────────────────────────
+//  Crow's foot marker at a table edge
+//  x, y  = anchor point ON the table border
+//  outward = true means the symbol extends AWAY from the table (outward)
+//  type = 'one' | 'many'
+// ─────────────────────────────────────────────
+function crowsFoot(x, y, pointingRight, type, color) {
+  const dir = pointingRight ? 1 : -1;
+  const L = 13, S = 6;
+
+  const els = [];
+  const mk = d => {
+    const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d', d);
+    p.setAttribute('stroke', color);
+    p.setAttribute('stroke-width','2');
+    p.setAttribute('fill','none');
+    p.setAttribute('stroke-linecap','round');
+    return p;
+  };
+
+  if (type === 'one') {
+    // Two short vertical bars
+    els.push(mk(`M ${x+dir*5}  ${y-S} L ${x+dir*5}  ${y+S}`));
+    els.push(mk(`M ${x+dir*11} ${y-S} L ${x+dir*11} ${y+S}`));
+  } else {
+    // Crow's foot fan + closing bar
+    els.push(mk(`M ${x} ${y} L ${x+dir*L} ${y-S}`));
+    els.push(mk(`M ${x} ${y} L ${x+dir*L} ${y}`));
+    els.push(mk(`M ${x} ${y} L ${x+dir*L} ${y+S}`));
+    els.push(mk(`M ${x+dir*L} ${y-S} L ${x+dir*L} ${y+S}`));
+  }
+  return els;
+}
+
+// ─────────────────────────────────────────────
+//  Draw lines
+// ─────────────────────────────────────────────
+const svgEl = document.getElementById('lines');
+
+function drawLines() {
+  svgEl.innerHTML = '';
+
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  defs.innerHTML = `
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>`;
+  svgEl.appendChild(defs);
+
+  // Clear row highlights
+  document.querySelectorAll('.field-row.line-active')
+    .forEach(r => r.classList.remove('line-active'));
+
+  const colorMap = { '1:1':'#3fb950', '1:N':'#58a6ff', 'M:N':'#d2a8ff' };
+  const clsMap   = { '1:1':'rel-11',  '1:N':'rel-1n',  'M:N':'rel-mn'  };
+
+  RELATIONSHIPS.forEach(rel => {
+    const color = colorMap[rel.type] || '#8b949e';
+    const cls   = clsMap[rel.type]   || '';
+
+    // FK side  = rel.from table, rel.field field row
+    // PK side  = rel.to   table, "id" row
+    const fromA = getFieldAnchor(rel.from, rel.field);
+    const toA   = getPkAnchor(rel.to);
+    if (!fromA || !toA) return;
+
+    // Highlight rows
+    fromA.rowEl.classList.add('line-active');
+    toA.rowEl.classList.add('line-active');
+
+    // ── Choose exit/entry sides ──
+    // Prefer left/right edges; pick the side that gives shortest horizontal run
+    const fromCx = (fromA.left + fromA.right) / 2;
+    const toCx   = (toA.left   + toA.right)   / 2;
+
+    let fx, tx2, fromPointsRight, toPointsRight;
+
+    if (fromCx <= toCx) {
+      // from is left-of or same as to → exit right, enter left
+      fx = fromA.right; fromPointsRight = true;
+      tx2 = toA.left;  toPointsRight   = false;
+    } else {
+      // from is right of to → exit left, enter right
+      fx = fromA.left;  fromPointsRight = false;
+      tx2 = toA.right;  toPointsRight   = true;
+    }
+
+    const fy  = fromA.y;
+    const ty2 = toA.y;
+
+    // Horizontal bezier (tangents parallel to X axis)
+    const gap = Math.abs(tx2 - fx);
+    const cp  = Math.max(gap * 0.55, 50);
+    const cpx1 = fx  + (fromPointsRight ?  cp : -cp);
+    const cpx2 = tx2 + (toPointsRight   ?  cp : -cp);
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',`M ${fx} ${fy} C ${cpx1} ${fy}, ${cpx2} ${ty2}, ${tx2} ${ty2}`);
+    path.setAttribute('class',`rel-path ${cls}`);
+    path.setAttribute('stroke', color);
+    path.setAttribute('filter','url(#glow)');
+    svgEl.appendChild(path);
+
+    // Crow's feet — the symbol points OUTWARD from the table border
+    const fromType = rel.type === '1:1' ? 'one' : 'many';
+    const toType   = 'one';
+
+    // "outward" means: if we exit from the right side of a table, the symbol extends further right
+    crowsFoot(fx,  fy,  fromPointsRight,  fromType, color).forEach(p => svgEl.appendChild(p));
+    crowsFoot(tx2, ty2, toPointsRight,    toType,   color).forEach(p => svgEl.appendChild(p));
+
+    // ── Mid-label ──
+    // Cubic bezier midpoint at t=0.5
+    const lx = 0.125*fx + 0.375*cpx1 + 0.375*cpx2 + 0.125*tx2;
+    const ly = 0.125*fy + 0.375*fy   + 0.375*ty2   + 0.125*ty2;
+
+    const bg = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    bg.setAttribute('x', lx-24); bg.setAttribute('y', ly-10);
+    bg.setAttribute('width',48); bg.setAttribute('height',18);
+    bg.setAttribute('rx',4);
+    bg.setAttribute('fill','#0d1117');
+    bg.setAttribute('stroke',color); bg.setAttribute('stroke-width','1');
+    svgEl.appendChild(bg);
+
+    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x',lx); txt.setAttribute('y',ly+4);
+    txt.setAttribute('text-anchor','middle');
+    txt.setAttribute('font-family','JetBrains Mono, monospace');
+    txt.setAttribute('font-size','11');
+    txt.setAttribute('font-weight','700');
+    txt.setAttribute('fill',color);
+    txt.textContent = rel.label;
+    svgEl.appendChild(txt);
+  });
+}
+
+// ─────────────────────────────────────────────
+//  Auto Layout
+// ─────────────────────────────────────────────
+function autoLayout() {
+  const tables = [...document.querySelectorAll('.db-table')];
+  const cols   = Math.ceil(Math.sqrt(tables.length));
+  const W = 220, CGAP = 110, RGAP = 80, PAD = 60;
+
+  tables.forEach((t, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    t.style.left = (PAD + col * (W + CGAP)) + 'px';
+    t.style.top  = (PAD + row * 310 + (col % 2) * 55) + 'px';
+  });
+
+  setTimeout(drawLines, 60);
+}
+
+// ─────────────────────────────────────────────
+//  Pan & Zoom
+// ─────────────────────────────────────────────
+const wrapEl   = document.getElementById('canvas-wrap');
+const canvasEl = document.getElementById('canvas');
+let scale = 1, tx = 0, ty = 0;
+let isPanning = false, pSX, pSY, pTX, pTY;
+
+function applyTransform() {
+  canvasEl.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`;
+}
+
+wrapEl.addEventListener('mousedown', e => {
+  if (e.target.closest('.db-table')) return;
+  isPanning = true; pSX = e.clientX; pSY = e.clientY; pTX = tx; pTY = ty;
+  wrapEl.classList.add('grabbing');
+});
+window.addEventListener('mousemove', e => {
+  if (!isPanning) return;
+  tx = pTX + (e.clientX - pSX); ty = pTY + (e.clientY - pSY);
+  applyTransform();
+});
+window.addEventListener('mouseup', () => { isPanning = false; wrapEl.classList.remove('grabbing'); });
+
+wrapEl.addEventListener('wheel', e => {
+  e.preventDefault();
+  const f = e.deltaY > 0 ? 0.9 : 1.1;
+  const r = wrapEl.getBoundingClientRect();
+  const mx = (e.clientX - r.left - tx) / scale;
+  const my = (e.clientY - r.top  - ty) / scale;
+  scale = Math.min(2.5, Math.max(0.2, scale * f));
+  tx = e.clientX - r.left - mx * scale;
+  ty = e.clientY - r.top  - my * scale;
+  applyTransform();
+}, { passive: false });
+
+// ─────────────────────────────────────────────
+//  Drag tables
+// ─────────────────────────────────────────────
+let dragging = null, dSX, dSY, dOL, dOT;
+
+document.querySelectorAll('.db-table').forEach(tbl => {
+  tbl.addEventListener('mousedown', e => {
+    e.stopPropagation();
+    dragging = tbl; dSX = e.clientX; dSY = e.clientY;
+    dOL = parseInt(tbl.style.left)||0; dOT = parseInt(tbl.style.top)||0;
+    tbl.classList.add('dragging-now');
+  });
+});
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  dragging.style.left = (dOL + (e.clientX-dSX)/scale) + 'px';
+  dragging.style.top  = (dOT + (e.clientY-dSY)/scale) + 'px';
+  drawLines();
+});
+window.addEventListener('mouseup', () => {
+  if (dragging) { dragging.classList.remove('dragging-now'); dragging = null; }
+});
+
+// ─────────────────────────────────────────────
+//  Click-to-highlight
+// ─────────────────────────────────────────────
+document.querySelectorAll('.db-table').forEach(tbl => {
+  tbl.addEventListener('click', () => {
+    if (dragging) return;
+    const name = tbl.dataset.name;
+    document.querySelectorAll('.db-table').forEach(t => t.classList.remove('highlighted'));
+    tbl.classList.add('highlighted');
+    RELATIONSHIPS.forEach(r => {
+      if (r.from === name) document.getElementById('tbl-' + r.to)?.classList.add('highlighted');
+      if (r.to   === name) document.getElementById('tbl-' + r.from)?.classList.add('highlighted');
+    });
+  });
+});
+
+function resetView() { scale = 1; tx = 0; ty = 0; applyTransform(); }
+
+window.addEventListener('load', autoLayout);
+</script>
+</body>
+</html>

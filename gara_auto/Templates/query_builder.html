@@ -1,0 +1,917 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Constructor Interogări – Salon Auto</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    body { background: #f5f6fa; }
+
+    /* ── Sidebar ── */
+    .sidebar { width: 300px; min-width: 260px; max-width: 320px; }
+    .table-card {
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      margin-bottom: 10px;
+      overflow: hidden;
+      transition: box-shadow .15s;
+    }
+    .table-card:hover { box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+    .table-header {
+      padding: 9px 14px;
+      display: flex; align-items: center; gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .table-icon {
+      width: 26px; height: 26px; border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+    }
+    .table-name { font-size: 13px; font-weight: 600; }
+    .field-list { padding: 6px 12px 10px; }
+    .field-item {
+      display: flex; align-items: center;
+      padding: 5px 8px; border-radius: 7px;
+      cursor: pointer; transition: background .1s;
+      font-size: 13px; gap: 8px;
+    }
+    .field-item:hover { background: #f0f4ff; }
+    .field-item.active { background: #e7f0ff; }
+    .field-item input[type=checkbox] { accent-color: #3b82f6; }
+    .badge-type {
+      font-size: 10px; font-weight: 500; border-radius: 5px;
+      padding: 1px 6px; margin-left: auto;
+      background: #f1f5f9; color: #64748b;
+    }
+    .badge-pk  { background: #fef3c7; color: #92400e; }
+    .badge-fk  { background: #ede9fe; color: #5b21b6; }
+
+    /* ── Main area ── */
+    .main-panel { flex: 1; min-width: 0; }
+    .toolbar-card {
+      background: #fff; border-radius: 12px;
+      border: 1px solid #e2e8f0; padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #eff6ff; color: #1d4ed8;
+      border-radius: 20px; padding: 4px 10px 4px 12px;
+      font-size: 12px; font-weight: 500; margin: 3px;
+    }
+    .chip .rm { cursor: pointer; opacity: .6; font-size: 13px; line-height: 1; }
+    .chip .rm:hover { opacity: 1; color: #dc2626; }
+
+    /* ── Result table ── */
+    .result-wrapper {
+      background: #fff; border-radius: 12px;
+      border: 1px solid #e2e8f0; overflow: hidden;
+    }
+    .result-header {
+      padding: 12px 18px; border-bottom: 1px solid #e2e8f0;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .table-responsive { max-height: 520px; overflow-y: auto; }
+    #result-table thead th {
+      background: #1e40af; color: #fff; font-size: 13px;
+      font-weight: 500; padding: 11px 14px; position: sticky; top: 0;
+      white-space: nowrap;
+    }
+    #result-table tbody td {
+      font-size: 13px; padding: 9px 14px;
+      border-color: #f1f5f9; color: #334155;
+      white-space: nowrap;
+    }
+    #result-table tbody tr:hover { background: #f0f6ff; }
+    #result-table tbody tr:nth-child(even) { background: #f9fafb; }
+    #result-table tbody tr:nth-child(even):hover { background: #f0f6ff; }
+
+    .empty-state {
+      text-align: center; padding: 60px 20px;
+      color: #94a3b8; font-size: 14px;
+    }
+    .empty-state i { font-size: 40px; display: block; margin-bottom: 12px; }
+
+    /* ── Filter bar ── */
+    .filter-bar {
+      background: #f8fafc; border-radius: 8px;
+      padding: 10px 14px; margin-top: 12px;
+      border: 1px solid #e2e8f0;
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    }
+    .filter-bar select,
+    .filter-bar input { font-size: 13px; height: 34px; }
+
+    /* ── Color map ── */
+    .color-Client             { background: #ede9fe; color: #5b21b6; }
+    .color-Masina             { background: #dbeafe; color: #1e40af; }
+    .color-Angajat            { background: #dcfce7; color: #166534; }
+    .color-Serviciu           { background: #ffedd5; color: #9a3412; }
+    .color-Programare         { background: #fee2e2; color: #991b1b; }
+    .color-ProgramareServiciu { background: #f1f5f9; color: #475569; }
+    .color-Factura            { background: #cffafe; color: #155e75; }
+    .color-SavedQuery         { background: #fef9c3; color: #854d0e; }
+
+    /* ── Saved Queries Panel ── */
+    .saved-panel {
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .saved-panel-header {
+      padding: 12px 18px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      user-select: none;
+    }
+    .saved-panel-header:hover { background: #f8fafc; }
+    .saved-query-item {
+      display: flex;
+      align-items: center;
+      padding: 10px 16px;
+      border-bottom: 1px solid #f1f5f9;
+      gap: 10px;
+      transition: background .1s;
+    }
+    .saved-query-item:last-child { border-bottom: none; }
+    .saved-query-item:hover { background: #f8fafc; }
+    .saved-query-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e293b;
+      flex: 1;
+      cursor: pointer;
+    }
+    .saved-query-name:hover { color: #1d4ed8; }
+    .saved-query-meta {
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+    .saved-query-table-badge {
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 5px;
+      padding: 2px 7px;
+      background: #e0f2fe;
+      color: #0369a1;
+      white-space: nowrap;
+    }
+    .btn-delete-query {
+      opacity: 0;
+      transition: opacity .15s;
+      border: none;
+      background: none;
+      color: #ef4444;
+      font-size: 15px;
+      padding: 2px 5px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .saved-query-item:hover .btn-delete-query { opacity: 1; }
+    .btn-delete-query:hover { background: #fee2e2; }
+
+    /* ── Save modal ── */
+    #save-modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.45);
+      z-index: 1050;
+      align-items: center;
+      justify-content: center;
+    }
+    #save-modal-overlay.active { display: flex; }
+    #save-modal {
+      background: #fff;
+      border-radius: 14px;
+      padding: 28px 32px;
+      width: 420px;
+      max-width: 95vw;
+      box-shadow: 0 20px 60px rgba(0,0,0,.2);
+      animation: pop-in .18s ease;
+    }
+    @keyframes pop-in {
+      from { transform: scale(.93); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 28px; right: 28px;
+      background: #1e293b;
+      color: #fff;
+      border-radius: 10px;
+      padding: 11px 20px;
+      font-size: 13px;
+      font-weight: 500;
+      z-index: 2000;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all .25s;
+      pointer-events: none;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.success { background: #16a34a; }
+    #toast.error   { background: #dc2626; }
+  </style>
+</head>
+<body>
+
+<!-- ── Navbar ── -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark px-4 py-2 mb-4">
+  <a class="navbar-brand fw-bold" href="#">
+    <i class="bi bi-database-gear me-2"></i>Salon Auto – Constructor Interogări
+  </a>
+  <div class="ms-auto">
+    <a href="/" class="btn btn-outline-light btn-sm me-2">
+      <i class="bi bi-house me-1"></i>Acasă
+    </a>
+    <a href="/relationships/" class="btn btn-outline-light btn-sm">
+      <i class="bi bi-diagram-3 me-1"></i>Relații
+    </a>
+  </div>
+</nav>
+
+<!-- ── Save Modal ── -->
+<div id="save-modal-overlay">
+  <div id="save-modal">
+    <div class="d-flex align-items-center gap-2 mb-4">
+      <div style="width:36px;height:36px;background:#eff6ff;border-radius:10px;display:flex;align-items:center;justify-content:center;">
+        <i class="bi bi-bookmark-plus text-primary fs-5"></i>
+      </div>
+      <div>
+        <div class="fw-bold" style="font-size:16px">Salvează interogarea</div>
+        <div class="text-muted" style="font-size:12px">Dă un nume acestei interogări pentru a o reutiliza mai târziu</div>
+      </div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label fw-semibold" style="font-size:13px">Nume interogare</label>
+      <input type="text" id="save-query-name" class="form-control" placeholder="ex: Clienți cu mașini BMW…" autofocus>
+      <div id="save-name-error" class="text-danger mt-1" style="font-size:12px;display:none">
+        Te rugăm să introduci un nume.
+      </div>
+    </div>
+    <!-- Preview of what will be saved -->
+    <div id="save-preview" style="background:#f8fafc;border-radius:8px;padding:10px 14px;font-size:12px;color:#475569;border:1px solid #e2e8f0;margin-bottom:20px;">
+    </div>
+    <div class="d-flex gap-2 justify-content-end">
+      <button class="btn btn-outline-secondary btn-sm" onclick="closeSaveModal()">Anulează</button>
+      <button class="btn btn-primary btn-sm" onclick="confirmSave()">
+        <i class="bi bi-bookmark-check me-1"></i>Salvează
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Toast ── -->
+<div id="toast"></div>
+
+<div class="container-fluid px-4">
+  <div class="d-flex gap-4 align-items-start">
+
+    <!-- ── Sidebar ── -->
+    <div class="sidebar">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h6 class="mb-0 fw-semibold text-secondary" style="font-size:12px;letter-spacing:.05em;text-transform:uppercase">Tabele &amp; Câmpuri</h6>
+        <button class="btn btn-outline-secondary btn-sm" onclick="selectAll()">Toate</button>
+      </div>
+      <div id="schema-sidebar">
+        <div class="text-center py-4 text-muted" style="font-size:13px">
+          <div class="spinner-border spinner-border-sm me-2"></div>Se încarcă schema…
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Main panel ── -->
+    <div class="main-panel">
+
+      <!-- Saved queries panel -->
+      <div class="saved-panel">
+        <div class="saved-panel-header" onclick="toggleSavedPanel()">
+          <span class="fw-semibold d-flex align-items-center gap-2" style="font-size:14px">
+            <i class="bi bi-bookmark-star text-warning"></i>
+            Interogări salvate
+            <span class="badge bg-warning text-dark ms-1" id="saved-count" style="font-size:11px">…</span>
+          </span>
+          <i class="bi bi-chevron-down text-muted" id="saved-panel-chevron" style="font-size:12px;transition:transform .2s;transform:rotate(180deg)"></i>
+        </div>
+        <div id="saved-panel-body">
+          <div class="text-center py-3 text-muted" style="font-size:13px">
+            <div class="spinner-border spinner-border-sm"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="toolbar-card">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <div>
+            <span class="fw-semibold" style="font-size:15px">Câmpuri selectate</span>
+            <span id="field-count" class="badge bg-primary ms-2">0</span>
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-outline-secondary" onclick="openSaveModal()" id="btn-save-query" title="Salvează interogarea curentă">
+              <i class="bi bi-bookmark-plus me-1"></i>Salvează
+            </button>
+            <button class="btn btn-sm btn-outline-danger" onclick="clearAll()">
+              <i class="bi bi-x-circle me-1"></i>Golește
+            </button>
+            <button class="btn btn-sm btn-primary" onclick="runQuery()">
+              <i class="bi bi-play-fill me-1"></i>Rulează interogarea
+            </button>
+          </div>
+        </div>
+
+        <div id="chips-area" style="min-height:34px">
+          <span class="text-muted" style="font-size:13px">Niciun câmp selectat. Alege din bara laterală.</span>
+        </div>
+
+        <!-- Filter bar -->
+        <div class="filter-bar" id="filter-bar" style="display:none!important">
+          <span style="font-size:13px;font-weight:500;color:#475569;white-space:nowrap">Filtrează unde</span>
+          <select id="filter-field" class="form-select form-select-sm" style="width:160px"></select>
+          <select id="filter-op" class="form-select form-select-sm" style="width:140px">
+            <option value="icontains">conține</option>
+            <option value="exact">este egal cu</option>
+            <option value="startswith">începe cu</option>
+            <option value="endswith">se termină cu</option>
+            <option value="gt">mai mare decât</option>
+            <option value="gte">≥</option>
+            <option value="lt">mai mic decât</option>
+            <option value="lte">≤</option>
+          </select>
+          <input id="filter-value" type="text" class="form-control form-control-sm" placeholder="valoare…" style="width:160px">
+          <span style="font-size:13px;font-weight:500;color:#475569;white-space:nowrap">Ordonează după</span>
+          <select id="order-by" class="form-select form-select-sm" style="width:160px">
+            <option value="">— niciunul —</option>
+          </select>
+          <select id="order-dir" class="form-select form-select-sm" style="width:100px">
+            <option value="">Crescător</option>
+            <option value="-">Descrescător</option>
+          </select>
+          <select id="row-limit" class="form-select form-select-sm" style="width:120px">
+            <option value="50">50 rânduri</option>
+            <option value="200" selected>200 rânduri</option>
+            <option value="500">500 rânduri</option>
+            <option value="1000">1000 rânduri</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Results -->
+      <div class="result-wrapper">
+        <div class="result-header">
+          <span class="fw-semibold" style="font-size:14px">
+            <i class="bi bi-table me-2 text-primary"></i>Rezultate
+          </span>
+          <div class="d-flex align-items-center gap-3">
+            <span id="row-count" class="text-muted" style="font-size:13px"></span>
+            <button class="btn btn-sm btn-outline-success" id="export-btn" onclick="exportCSV()" style="display:none">
+              <i class="bi bi-download me-1"></i>Exportă CSV
+            </button>
+          </div>
+        </div>
+        <div id="result-body">
+          <div class="empty-state">
+            <i class="bi bi-database"></i>
+            Selectează câmpuri din bara laterală și apasă <strong>Rulează interogarea</strong>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /main-panel -->
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script>
+// ── State ─────────────────────────────────────────────────────────────────
+let schema      = [];
+let selected    = [];
+let lastRows    = [];
+let lastCols    = [];
+let savedPanel  = true;   // open by default
+
+// ── Init ──────────────────────────────────────────────────────────────────
+async function init() {
+  await Promise.all([loadSchema(), loadSavedQueries()]);
+}
+
+// ── Schema ────────────────────────────────────────────────────────────────
+async function loadSchema() {
+  const res  = await fetch('/schema-api/');
+  const data = await res.json();
+  schema = data.tables;
+  renderSidebar();
+}
+
+function renderSidebar() {
+  const sidebar = document.getElementById('schema-sidebar');
+  sidebar.innerHTML = schema.map(tbl => {
+    const colorClass = `color-${tbl.name}`;
+    return `
+    <div class="table-card">
+      <div class="table-header" onclick="toggleTable('${tbl.name}')">
+        <div class="table-icon ${colorClass}">${tbl.name[0]}</div>
+        <span class="table-name" style="flex:1">${tbl.name}</span>
+        <i class="bi bi-chevron-down text-muted" id="chevron-${tbl.name}" style="font-size:12px;transition:transform .2s"></i>
+      </div>
+      <div class="field-list" id="fields-${tbl.name}" style="display:none">
+        ${tbl.fields.map(f => `
+          <div class="field-item" id="item-${tbl.name}-${f.name}"
+               onclick="toggleField('${tbl.name}','${f.name}')">
+            <input type="checkbox" id="chk-${tbl.name}-${f.name}" onclick="event.stopPropagation();toggleField('${tbl.name}','${f.name}')">
+            <span>${f.name}</span>
+            <span class="badge-type ${f.is_pk?'badge-pk':f.is_fk?'badge-fk':''}">${f.is_pk?'CP':f.is_fk?'CE':f.type.replace('Field','')}</span>
+          </div>`).join('')}
+        <div style="padding:4px 0 2px">
+          <button class="btn btn-link btn-sm p-0 text-primary" style="font-size:12px"
+            onclick="event.stopPropagation();selectTable('${tbl.name}')">
+            <i class="bi bi-check-all me-1"></i>Selectează toate
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleTable(name) {
+  const el = document.getElementById(`fields-${name}`);
+  const ch = document.getElementById(`chevron-${name}`);
+  const open = el.style.display !== 'none';
+  el.style.display = open ? 'none' : 'block';
+  ch.style.transform = open ? '' : 'rotate(180deg)';
+}
+
+// ── Field selection ───────────────────────────────────────────────────────
+function toggleField(tbl, field) {
+  const key = tbl + '.' + field;
+  const idx = selected.findIndex(s => s.key === key);
+  const chk  = document.getElementById(`chk-${tbl}-${field}`);
+  const item = document.getElementById(`item-${tbl}-${field}`);
+  if (idx >= 0) {
+    selected.splice(idx, 1);
+    if (chk)  chk.checked = false;
+    if (item) item.classList.remove('active');
+  } else {
+    selected.push({ key, table: tbl, field });
+    if (chk)  chk.checked = true;
+    if (item) item.classList.add('active');
+  }
+  renderChips();
+  updateFilterBar();
+}
+
+function selectTable(tbl) {
+  const tblSchema = schema.find(t => t.name === tbl);
+  if (!tblSchema) return;
+  tblSchema.fields.forEach(f => {
+    if (!selected.find(s => s.key === tbl + '.' + f.name))
+      toggleField(tbl, f.name);
+  });
+}
+
+function selectAll() {
+  schema.forEach(tbl => {
+    const el = document.getElementById(`fields-${tbl.name}`);
+    const ch = document.getElementById(`chevron-${tbl.name}`);
+    if (el) el.style.display = 'block';
+    if (ch) ch.style.transform = 'rotate(180deg)';
+    selectTable(tbl.name);
+  });
+}
+
+function removeField(key) {
+  const s = selected.find(s => s.key === key);
+  if (s) toggleField(s.table, s.field);
+}
+
+function clearAll() {
+  [...selected].forEach(s => toggleField(s.table, s.field));
+}
+
+// ── Chips ──────────────────────────────────────────────────────────────────
+function renderChips() {
+  const area = document.getElementById('chips-area');
+  document.getElementById('field-count').textContent = selected.length;
+  if (!selected.length) {
+    area.innerHTML = '<span class="text-muted" style="font-size:13px">Niciun câmp selectat. Alege din bara laterală.</span>';
+    return;
+  }
+  area.innerHTML = selected.map(s => `
+    <span class="chip">
+      <span style="opacity:.6;font-size:11px">${s.table}.</span>${s.field}
+      <span class="rm" onclick="removeField('${s.key}')">✕</span>
+    </span>`).join('');
+}
+
+// ── Filter bar ─────────────────────────────────────────────────────────────
+function updateFilterBar() {
+  const bar = document.getElementById('filter-bar');
+  const ff  = document.getElementById('filter-field');
+  const ob  = document.getElementById('order-by');
+  if (!selected.length) { bar.style.setProperty('display','none','important'); return; }
+  bar.style.removeProperty('display');
+  const prev = ff.value;
+  ff.innerHTML = '<option value="">— câmp de filtrat —</option>' +
+    selected.map(s => `<option value="${s.field}">${s.table}.${s.field}</option>`).join('');
+  ff.value = prev || '';
+  const prevOb = ob.value;
+  ob.innerHTML = '<option value="">— niciunul —</option>' +
+    selected.map(s => `<option value="${s.field}">${s.table}.${s.field}</option>`).join('');
+  ob.value = prevOb || '';
+}
+
+// ── Run query ─────────────────────────────────────────────────────────────
+async function runQuery() {
+  if (!selected.length) { showError('Te rugăm să selectezi cel puțin un câmp.'); return; }
+  const tables = [...new Set(selected.map(s => s.table))];
+  if (tables.length > 1) {
+    showError('Interogările pe mai multe tabele nu sunt încă suportate prin API. Selectează câmpuri dintr-un singur tabel.');
+    return;
+  }
+  const tbl    = tables[0];
+  const fields = selected.filter(s => s.table === tbl).map(s => s.field);
+  const params = new URLSearchParams();
+  params.set('table', tbl);
+  fields.forEach(f => params.append('fields', f));
+  const ff = document.getElementById('filter-field').value;
+  const fv = document.getElementById('filter-value').value.trim();
+  const fo = document.getElementById('filter-op').value;
+  if (ff && fv) { params.set('filter_field', ff); params.set('filter_op', fo); params.set('filter_value', fv); }
+  const ob  = document.getElementById('order-by').value;
+  const dir = document.getElementById('order-dir').value;
+  if (ob) params.set('order_by', dir + ob);
+  params.set('limit', document.getElementById('row-limit').value);
+
+  document.getElementById('result-body').innerHTML = `
+    <div class="empty-state">
+      <div class="spinner-border text-primary mb-3"></div><br>Se rulează interogarea…
+    </div>`;
+
+  try {
+    const res  = await fetch('/query-api/?' + params.toString());
+    const data = await res.json();
+    if (data.error) { showError(data.error); return; }
+    renderTable(data.fields, data.rows, data.total);
+  } catch(e) { showError('Eroare de rețea: ' + e.message); }
+}
+
+// ── Render result table ───────────────────────────────────────────────────
+function renderTable(cols, rows, total) {
+  lastRows = rows; lastCols = cols;
+  document.getElementById('row-count').textContent =
+    `${rows.length} din ${total} rând${total !== 1 ? 'uri' : ''}`;
+  document.getElementById('export-btn').style.display = '';
+  if (!rows.length) {
+    document.getElementById('result-body').innerHTML =
+      '<div class="empty-state"><i class="bi bi-inbox"></i>Niciun rând nu corespunde interogării tale.</div>';
+    return;
+  }
+  const thead = `<tr>${cols.map(c =>
+    `<th><i class="bi bi-columns me-1" style="opacity:.5"></i>${c}</th>`
+  ).join('')}</tr>`;
+  const tbody = rows.map(row =>
+    `<tr>${cols.map(c => {
+      const v = row[c];
+      if (v === null || v === undefined) return `<td><span class="text-muted fst-italic">null</span></td>`;
+      return `<td>${v}</td>`;
+    }).join('')}</tr>`
+  ).join('');
+  document.getElementById('result-body').innerHTML = `
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="result-table">
+        <thead>${thead}</thead>
+        <tbody>${tbody}</tbody>
+      </table>
+    </div>`;
+}
+
+function showError(msg) {
+  document.getElementById('result-body').innerHTML = `
+    <div class="empty-state">
+      <i class="bi bi-exclamation-triangle text-danger" style="font-size:36px;display:block;margin-bottom:12px"></i>
+      <span class="text-danger">${msg}</span>
+    </div>`;
+}
+
+// ── Export CSV ─────────────────────────────────────────────────────────────
+function exportCSV() {
+  if (!lastRows.length) return;
+  let csv = lastCols.join(',') + '\n';
+  lastRows.forEach(row => {
+    csv += lastCols.map(c => JSON.stringify(row[c] ?? '')).join(',') + '\n';
+  });
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'rezultate_interogare.csv';
+  a.click();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SAVED QUERIES  (NEW)
+// ─────────────────────────────────────────────────────────────────────────────
+
+let savedQueries = [];
+
+async function loadSavedQueries() {
+  try {
+    const res  = await fetch('/saved-queries/');
+    const data = await res.json();
+    savedQueries = data.queries;
+    renderSavedQueries();
+  } catch(e) {
+    document.getElementById('saved-panel-body').innerHTML =
+      '<div class="text-center py-3 text-danger" style="font-size:13px">Nu s-au putut încărca interogările salvate.</div>';
+  }
+}
+
+function renderSavedQueries() {
+  const body = document.getElementById('saved-panel-body');
+  document.getElementById('saved-count').textContent = savedQueries.length;
+
+  if (!savedQueries.length) {
+    body.innerHTML = `
+      <div class="text-center py-4 text-muted" style="font-size:13px">
+        <i class="bi bi-bookmark" style="font-size:26px;display:block;margin-bottom:8px;opacity:.4"></i>
+        Nicio interogare salvată încă.<br>
+        <span style="font-size:12px">Configurează câmpuri și apasă <strong>Salvează</strong>.</span>
+      </div>`;
+    return;
+  }
+
+  body.innerHTML = savedQueries.map(q => {
+    const fields = JSON.parse(q.fields || '[]');
+    const date   = new Date(q.created_at).toLocaleDateString('ro-RO', { day:'2-digit', month:'short', year:'numeric' });
+    const fieldPreview = fields.slice(0, 4).join(', ') + (fields.length > 4 ? ` +${fields.length - 4}` : '');
+    return `
+    <div class="saved-query-item" id="sq-${q.id}">
+      <div>
+        <i class="bi bi-bookmark-fill text-warning" style="font-size:14px"></i>
+      </div>
+      <div style="flex:1;min-width:0">
+        <div class="saved-query-name" onclick="loadSavedQuery(${q.id})" title="Click pentru a încărca">
+          ${escHtml(q.name)}
+        </div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+          ${escHtml(fieldPreview || '—')}
+          ${q.filter_value ? `<span class="ms-2 text-info">⬡ filtru activ</span>` : ''}
+        </div>
+      </div>
+      <span class="saved-query-table-badge">${escHtml(q.table_name)}</span>
+      <span class="saved-query-meta">${date}</span>
+      <button class="btn-delete-query" onclick="deleteSavedQuery(${q.id}, event)" title="Șterge">
+        <i class="bi bi-trash3"></i>
+      </button>
+    </div>`;
+  }).join('');
+}
+
+function toggleSavedPanel() {
+  savedPanel = !savedPanel;
+  const body = document.getElementById('saved-panel-body');
+  const chev = document.getElementById('saved-panel-chevron');
+  body.style.display = savedPanel ? '' : 'none';
+  chev.style.transform = savedPanel ? 'rotate(180deg)' : '';
+}
+
+// ── Load a saved query into the builder ───────────────────────────────────
+async function loadSavedQuery(id) {
+  const q = savedQueries.find(x => x.id === id);
+  if (!q) return;
+
+  // Wait for schema if not ready
+  if (!schema.length) await loadSchema();
+
+  // Clear current selection silently
+  [...selected].forEach(s => {
+    const chk  = document.getElementById(`chk-${s.table}-${s.field}`);
+    const item = document.getElementById(`item-${s.table}-${s.field}`);
+    if (chk)  chk.checked = false;
+    if (item) item.classList.remove('active');
+  });
+  selected = [];
+
+  // Parse fields
+  const fields = JSON.parse(q.fields || '[]');
+  const tbl    = q.table_name;
+
+  // Open that table's accordion
+  const el = document.getElementById(`fields-${tbl}`);
+  const ch = document.getElementById(`chevron-${tbl}`);
+  if (el) { el.style.display = 'block'; }
+  if (ch) { ch.style.transform = 'rotate(180deg)'; }
+
+  // Select fields
+  fields.forEach(f => {
+    const key  = tbl + '.' + f;
+    if (!selected.find(s => s.key === key)) {
+      selected.push({ key, table: tbl, field: f });
+      const chk  = document.getElementById(`chk-${tbl}-${f}`);
+      const item = document.getElementById(`item-${tbl}-${f}`);
+      if (chk)  chk.checked = true;
+      if (item) item.classList.add('active');
+    }
+  });
+
+  renderChips();
+  updateFilterBar();
+
+  // Restore filter, order, limit
+  if (q.filter_field) {
+    document.getElementById('filter-field').value = q.filter_field;
+    document.getElementById('filter-op').value    = q.filter_op || 'icontains';
+    document.getElementById('filter-value').value = q.filter_value || '';
+  }
+  if (q.order_by) {
+    const dir = q.order_by.startsWith('-') ? '-' : '';
+    const ob  = q.order_by.replace(/^-/, '');
+    document.getElementById('order-by').value  = ob;
+    document.getElementById('order-dir').value = dir;
+  }
+  document.getElementById('row-limit').value = q.row_limit || 200;
+
+  showToast(`Interogare „${q.name}" încărcată ✓`, 'success');
+  // Auto-run
+  runQuery();
+}
+
+// ── Delete a saved query ───────────────────────────────────────────────────
+async function deleteSavedQuery(id, e) {
+  e.stopPropagation();
+  if (!confirm('Ștergi această interogare salvată?')) return;
+  try {
+    const res = await fetch(`/saved-queries/${id}/`, { method: 'DELETE' });
+    if (res.ok) {
+      savedQueries = savedQueries.filter(q => q.id !== id);
+      renderSavedQueries();
+      showToast('Interogare ștearsă.', 'success');
+    }
+  } catch(e) { showToast('Eroare la ștergere.', 'error'); }
+}
+
+// ── Save modal ─────────────────────────────────────────────────────────────
+function openSaveModal() {
+  if (!selected.length) {
+    showToast('Selectează câmpuri înainte de a salva.', 'error');
+    return;
+  }
+  const tables = [...new Set(selected.map(s => s.table))];
+  if (tables.length > 1) {
+    showToast('Nu poți salva o interogare cu mai multe tabele.', 'error');
+    return;
+  }
+
+  // Build preview
+  const tbl     = tables[0];
+  const fields  = selected.map(s => s.field);
+  const ff      = document.getElementById('filter-field').value;
+  const fv      = document.getElementById('filter-value').value.trim();
+  const ob      = document.getElementById('order-by').value;
+  const lim     = document.getElementById('row-limit').value;
+
+  let preview = `<strong>Tabel:</strong> ${tbl}<br>`;
+  preview += `<strong>Câmpuri:</strong> ${fields.join(', ')}<br>`;
+  if (ff && fv) preview += `<strong>Filtru:</strong> ${ff} conține "${fv}"<br>`;
+  if (ob)       preview += `<strong>Ordine:</strong> ${ob}<br>`;
+  preview += `<strong>Limită:</strong> ${lim} rânduri`;
+
+  document.getElementById('save-preview').innerHTML = preview;
+  document.getElementById('save-query-name').value  = '';
+  document.getElementById('save-name-error').style.display = 'none';
+  document.getElementById('save-modal-overlay').classList.add('active');
+  setTimeout(() => document.getElementById('save-query-name').focus(), 80);
+}
+
+function closeSaveModal() {
+  document.getElementById('save-modal-overlay').classList.remove('active');
+}
+
+// Close on backdrop click
+document.getElementById('save-modal-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeSaveModal();
+});
+
+// Save on Enter
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeSaveModal();
+  if (e.key === 'Enter' && document.getElementById('save-modal-overlay').classList.contains('active'))
+    confirmSave();
+});
+
+async function confirmSave() {
+  const name = document.getElementById('save-query-name').value.trim();
+  if (!name) {
+    document.getElementById('save-name-error').style.display = '';
+    document.getElementById('save-query-name').focus();
+    return;
+  }
+
+  const tables = [...new Set(selected.map(s => s.table))];
+  const tbl    = tables[0];
+  const fields = selected.filter(s => s.table === tbl).map(s => s.field);
+  const ff     = document.getElementById('filter-field').value;
+  const fv     = document.getElementById('filter-value').value.trim();
+  const fo     = document.getElementById('filter-op').value;
+  const ob     = document.getElementById('order-by').value;
+  const dir    = document.getElementById('order-dir').value;
+  const lim    = document.getElementById('row-limit').value;
+
+  const payload = {
+    name,
+    table_name:   tbl,
+    fields,
+    filter_field: ff || '',
+    filter_op:    fo || 'icontains',
+    filter_value: fv || '',
+    order_by:     ob ? (dir + ob) : '',
+    row_limit:    parseInt(lim),
+  };
+
+  try {
+    const res = await fetch('/saved-queries/', {
+      method:  'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken':  getCookie('csrftoken'),
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    let data;
+    try {
+      data = await res.json();
+    } catch(parseErr) {
+      const text = await res.text().catch(() => '');
+      showToast(`Eroare server (${res.status}): ${text.slice(0,120)}`, 'error');
+      return;
+    }
+
+    if (!res.ok) {
+      showToast(data.error || `Eroare ${res.status}`, 'error');
+      return;
+    }
+
+    savedQueries.unshift({
+      id:           data.id,
+      name:         data.name,
+      table_name:   tbl,
+      fields:       JSON.stringify(fields),
+      filter_field: ff,
+      filter_op:    fo,
+      filter_value: fv,
+      order_by:     ob ? (dir + ob) : '',
+      row_limit:    parseInt(lim),
+      created_at:   data.created_at,
+    });
+    renderSavedQueries();
+    closeSaveModal();
+    showToast(`Interogare „${name}" salvată ✓`, 'success');
+
+  } catch(e) {
+    // Network-level failure (refused connection, DNS, etc.)
+    showToast('Eroare de rețea: ' + e.message, 'error');
+    console.error('Save query network error:', e);
+  }
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function getCookie(name) {
+  const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+  return v ? v.pop() : '';
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+let toastTimer;
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className   = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 3000);
+}
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
